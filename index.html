@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <meta name="description" content="A simple personal expense tracker to help you stay on top of your money.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com;">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>PennyWise — Personal finance</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="PennyWise home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M8 24V10.5C8 8.57 9.57 7 11.5 7h6a6 6 0 0 1 0 12H8" stroke="currentColor" stroke-width="3"
+              stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M8 24v2" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="brand-name">PennyWise</span>
+      </a>
+      <div class="topbar-tools">
+        <div class="topbar-note" aria-live="polite">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="network-label">Your money, in focus</span>
+        </div>
+        <div class="account-tools" id="account-tools" hidden>
+          <span class="account-email" id="account-email"></span>
+          <button class="button button-quiet" id="push-toggle" type="button">Enable notifications</button>
+          <button class="button button-quiet" id="logout-button" type="button">Sign out</button>
+        </div>
+        <button class="button button-quiet install-button" id="install-app" type="button" hidden>Install app</button>
+        <button class="button button-quiet theme-toggle" id="theme-toggle" type="button" aria-pressed="false"
+          aria-label="Switch to dark mode">
+          <span id="theme-icon" aria-hidden="true">☾</span>
+          <span id="theme-label">Dark mode</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="auth-panel" id="auth-panel" aria-labelledby="auth-heading">
+      <div class="auth-card">
+        <p class="eyebrow">PRIVATE, SECURE, SYNCED</p>
+        <h1 id="auth-heading">Your finances, wherever you are.</h1>
+        <p class="auth-copy" id="auth-description">Create an account or sign in with your email and password.</p>
+        <section class="backend-setup" id="backend-setup" aria-labelledby="backend-setup-heading" hidden>
+          <h2 id="backend-setup-heading">Connect your Supabase project</h2>
+          <p class="auth-copy">Create a project, then copy its URL and public API key from Supabase Settings → API.</p>
+          <a class="dashboard-link" href="https://supabase.com/dashboard/projects" target="_blank"
+            rel="noopener noreferrer">Open Supabase dashboard</a>
+          <form id="backend-config-form">
+            <label class="field">
+              <span class="field-label">Project URL</span>
+              <input id="supabase-url" type="url" inputmode="url" placeholder="https://your-project.supabase.co"
+                autocomplete="url" required>
+            </label>
+            <label class="field">
+              <span class="field-label">Public anon / publishable key</span>
+              <input id="supabase-public-key" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
+                placeholder="sb_publishable_… or anon key" required>
+            </label>
+            <button class="button button-primary auth-submit" type="submit">Save project settings</button>
+          </form>
+          <p class="auth-footnote">Only use the public anon/publishable key. Never enter a service-role or secret key
+            here.</p>
+          <p class="auth-message error" id="backend-config-message" role="status" aria-live="polite"></p>
+        </section>
+        <div class="auth-modes" role="group" aria-label="Account action" hidden>
+          <button class="auth-mode selected" type="button" aria-pressed="true" data-auth-mode="login">Log in</button>
+          <button class="auth-mode" type="button" aria-pressed="false" data-auth-mode="register">Create account</button>
+        </div>
+        <form id="auth-form" hidden>
+          <label class="field">
+            <span class="field-label">Email address</span>
+            <input id="auth-email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com"
+              required>
+          </label>
+          <label class="field">
+            <span class="field-label">Password</span>
+            <span class="password-input-wrap">
+              <input id="auth-password" type="password" autocomplete="current-password" minlength="8" maxlength="72"
+                required>
+              <button class="password-toggle" id="toggle-auth-password" type="button" aria-label="Show password"
+                aria-pressed="false">Show</button>
+            </span>
+          </label>
+          <label class="field" id="confirm-password-field" hidden>
+            <span class="field-label">Confirm password</span>
+            <span class="password-input-wrap">
+              <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="72">
+              <button class="password-toggle" id="toggle-confirm-password" type="button"
+                aria-label="Show confirm password" aria-pressed="false">Show</button>
+            </span>
+          </label>
+          <button class="button button-primary auth-submit" id="auth-submit" type="submit">Log in</button>
+        </form>
+        <button class="text-button" id="forgot-password" type="button" hidden>Forgot or need to set your
+          password?</button>
+        <form id="password-reset-form" hidden>
+          <p class="auth-copy">Choose a new password for your PennyWise account.</p>
+          <label class="field">
+            <span class="field-label">New password</span>
+            <span class="password-input-wrap">
+              <input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="72"
+                required>
+              <button class="password-toggle" id="toggle-new-password" type="button" aria-label="Show new password"
+                aria-pressed="false">Show</button>
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-label">Confirm new password</span>
+            <span class="password-input-wrap">
+              <input id="confirm-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="72"
+                required>
+              <button class="password-toggle" id="toggle-confirm-new-password" type="button"
+                aria-label="Show confirm new password" aria-pressed="false">Show</button>
+            </span>
+          </label>
+          <button class="button button-primary auth-submit" id="save-new-password" type="submit">Save new
+            password</button>
+        </form>
+        <p class="auth-message" id="auth-message" role="status" aria-live="polite"></p>
+        <p class="auth-footnote">Supabase securely handles your password. PennyWise never stores it.</p>
+      </div>
+    </section>
+
+    <div id="app-content" hidden>
+      <section class="welcome">
+        <div>
+          <p class="eyebrow">YOUR PERSONAL FINANCE</p>
+          <h1>A little more <span>in control.</span></h1>
+          <p class="welcome-copy">Keep track of what comes in and what goes out.</p>
+        </div>
+        <div class="welcome-date" id="today-label"></div>
+      </section>
+
+      <div class="period-toolbar">
+        <label class="period-control" for="month-filter">
+          <span>Reporting period</span>
+          <select id="month-filter" aria-label="Reporting period">
+            <option value="all">All time</option>
+          </select>
+        </label>
+        <p id="period-label">Showing all transactions</p>
+      </div>
+
+      <section class="summary-grid" aria-label="Financial summary">
+        <article class="summary-card balance-card">
+          <div class="summary-heading">
+            <span class="summary-label" id="balance-label">Total balance</span>
+            <span class="summary-icon balance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M3.5 7.5h15a2 2 0 0 1 2 2v9h-15a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h13" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M20.5 12h-5a2 2 0 0 0 0 4h5v-4Z" stroke="currentColor" stroke-width="1.7" />
+                <path d="M16 14h.01" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+              </svg>
+            </span>
+          </div>
+          <p class="summary-amount" id="balance-total">$0.00</p>
+          <p class="summary-caption">Income minus expenses</p>
+        </article>
+        <article class="summary-card">
+          <div class="summary-heading">
+            <span class="summary-label" id="income-label">Income</span>
+            <span class="summary-icon income-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
+            </span>
+          </div>
+          <p class="summary-amount" id="income-total">$0.00</p>
+          <p class="summary-caption">Money in</p>
+        </article>
+        <article class="summary-card">
+          <div class="summary-heading">
+            <span class="summary-label" id="expense-label">Expenses</span>
+            <span class="summary-icon expense-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="m7 7 10 10M17 7v10H7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
+            </span>
+          </div>
+          <p class="summary-amount" id="expense-total">$0.00</p>
+          <p class="summary-caption">Money out</p>
+        </article>
+      </section>
+
+      <section class="panel insights-panel" aria-labelledby="insights-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">SPENDING INSIGHTS</p>
+            <h2 id="insights-heading">Expenses by category</h2>
+          </div>
+          <span class="transaction-count" id="chart-total"></span>
+        </div>
+        <div class="category-chart" id="category-chart" aria-live="polite"></div>
+      </section>
+
+      <section class="panel budget-panel" aria-labelledby="budget-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">MONTHLY PLAN</p>
+            <h2 id="budget-heading">Spending budget</h2>
+          </div>
+          <span class="transaction-count" id="budget-month-label"></span>
+        </div>
+        <form id="budget-form" class="budget-form">
+          <label class="budget-input">
+            <span class="field-label">Monthly limit (USD)</span>
+            <input id="budget-amount" type="number" min="0.01" step="0.01" inputmode="decimal"
+              placeholder="e.g. 1500.00" required>
+          </label>
+          <button class="button button-primary" type="submit">Save budget</button>
+          <button class="button button-quiet" id="remove-budget" type="button" hidden>Remove</button>
+        </form>
+        <div class="budget-status" id="budget-status" aria-live="polite">
+          <p id="budget-message">Set a monthly limit to keep spending on track.</p>
+          <div class="budget-progress" id="budget-progress" role="progressbar" aria-label="Monthly budget used"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+            <span id="budget-progress-bar"></span>
+          </div>
+        </div>
+      </section>
+
+      <div id="storage-message" class="storage-message" role="status" hidden></div>
+
+      <section class="content-grid">
+        <section class="panel transactions-panel" aria-labelledby="transactions-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">YOUR ACTIVITY</p>
+              <h2 id="transactions-heading">Transactions</h2>
+            </div>
+            <span class="transaction-count" id="transaction-count">0 entries</span>
+          </div>
+          <div class="transaction-tools">
+            <label class="search-control">
+              <span class="sr-only">Search transactions</span>
+              <input id="transaction-search" type="search" placeholder="Search notes or categories">
+            </label>
+            <label class="filter-control">
+              <span class="sr-only">Filter by type</span>
+              <select id="type-filter">
+                <option value="all">All types</option>
+                <option value="income">Income</option>
+                <option value="expense">Expenses</option>
+              </select>
+            </label>
+            <label class="filter-control">
+              <span class="sr-only">Filter by category</span>
+              <select id="category-filter">
+                <option value="all">All categories</option>
+              </select>
+            </label>
+            <button class="button button-quiet export-button" id="export-csv" type="button">Export CSV</button>
+          </div>
+          <div class="transaction-list" id="transaction-list" aria-live="polite"></div>
+        </section>
+
+        <section class="panel form-panel" aria-labelledby="form-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow" id="form-eyebrow">MAKE IT COUNT</p>
+              <h2 id="form-heading">Add transaction</h2>
+            </div>
+            <span class="form-heading-icon" aria-hidden="true">＋</span>
+          </div>
+          <form id="transaction-form">
+            <fieldset class="type-toggle">
+              <legend class="field-label">Transaction type</legend>
+              <div class="type-options">
+                <label class="type-option income-option">
+                  <input type="radio" name="type" value="income">
+                  <span>Income</span>
+                </label>
+                <label class="type-option expense-option selected">
+                  <input type="radio" name="type" value="expense" checked>
+                  <span>Expense</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <label class="field">
+              <span class="field-label">Amount</span>
+              <span class="amount-input-wrap">
+                <span class="currency-symbol" aria-hidden="true">$</span>
+                <input id="amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required
+                  inputmode="decimal">
+              </span>
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">Category</span>
+                <select id="category" name="category" required></select>
+              </label>
+              <label class="field">
+                <span class="field-label">Date</span>
+                <input id="date" name="date" type="date" required>
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="field-label">Note <span class="optional">(optional)</span></span>
+              <input id="note" name="note" type="text" maxlength="120" placeholder="What was it for?">
+            </label>
+
+            <div class="form-actions">
+              <button class="button button-primary" id="submit-button" type="submit">
+                <span id="submit-label">Add transaction</span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button class="button button-quiet" id="cancel-edit" type="button" hidden>Cancel</button>
+            </div>
+          </form>
+          <p class="privacy-note">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.4" />
+              <path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+            Your account's data syncs securely across your devices.
+          </p>
+          <div class="data-tools">
+            <div>
+              <span class="field-label">Data backup</span>
+              <p>Export or restore your account data. Keep backup files private.</p>
+            </div>
+            <div class="data-tool-buttons">
+              <button class="button button-quiet" id="export-backup" type="button">Download backup</button>
+              <button class="button button-quiet" id="import-backup" type="button">Restore backup</button>
+              <input id="backup-file" type="file" accept="application/json,.json" hidden>
+            </div>
+            <p class="backup-warning">Restoring replaces your account's transactions and budgets.</p>
+          </div>
+        </section>
+      </section>
+      <div class="undo-toast" id="undo-toast" role="status" aria-live="polite" hidden>
+        <span id="undo-message">Transaction deleted.</span>
+        <button class="undo-button" id="undo-delete" type="button">Undo</button>
+        <button class="toast-dismiss" id="dismiss-toast" type="button" aria-label="Dismiss undo message">×</button>
+      </div>
+      <footer class="footer">Small steps make a big difference. <span>♡</span></footer>
+    </div>
+  </main>
+</body>
+
+</html>

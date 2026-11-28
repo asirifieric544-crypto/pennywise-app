@@ -1,0 +1,75 @@
+name: Deploy PennyWise to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build static app
+        env:
+          SUPABASE_URL: ${{ vars.PENNYWISE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.PENNYWISE_SUPABASE_ANON_KEY }}
+          VAPID_PUBLIC_KEY: ${{ vars.PENNYWISE_VAPID_PUBLIC_KEY }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const config = {
+            supabaseUrl: process.env.SUPABASE_URL,
+            supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+            vapidPublicKey: process.env.VAPID_PUBLIC_KEY,
+          };
+          const tokenPayload = (config.supabaseAnonKey || "").split(".")[1];
+          let serviceRoleKey = (config.supabaseAnonKey || "").startsWith("sb_secret_");
+          if (tokenPayload) {
+            try {
+              const payload = JSON.parse(Buffer.from(tokenPayload, "base64url").toString("utf8"));
+              serviceRoleKey ||= payload.role === "service_role";
+            } catch {
+              serviceRoleKey = true;
+            }
+          }
+          const validVapidPublicKey = /^[A-Za-z0-9_-]{80,}$/.test(config.vapidPublicKey || "");
+          if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(config.supabaseUrl || "")
+            || config.supabaseUrl.includes("YOUR-")
+            || !config.supabaseAnonKey || config.supabaseAnonKey.length <= 20
+            || config.supabaseAnonKey.includes("YOUR_") || serviceRoleKey
+            || (config.vapidPublicKey && !validVapidPublicKey)) {
+            throw new Error("Set a valid Supabase URL and public anon/publishable key. Set a valid VAPID public key only if enabling push notifications.");
+          }
+          fs.writeFileSync("supabase-config.js",
+            `window.PENNYWISE_CONFIG = ${JSON.stringify(config, null, 2)};\n`);
+          NODE
+          mkdir -p _site/icons
+          cp index.html styles.css app.js sw.js manifest.webmanifest supabase-config.js _site/
+          cp icons/icon-180.png icons/icon-192.png icons/icon-512.png _site/icons/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
