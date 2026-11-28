@@ -55,18 +55,15 @@ Enabling notifications sends a test push. After that, PennyWise checks the signe
 
 ## Publish on GitHub Pages
 
-The included [Pages workflow](./.github/workflows/pages.yml) creates the public browser config from GitHub Actions variables and deploys only the frontend files. It requires the Supabase URL and public anon/publishable key. The public VAPID key is optional for hosting; without it, push notifications remain unavailable.
+The included [Pages workflow](./.github/workflows/pages.yml) validates the public browser config in [`supabase-config.js`](./supabase-config.js) and deploys only the frontend files. It requires only the Supabase URL and public anon/publishable key in that file. Push notification keys are not required for deployment.
 
 1. Create a GitHub repository and push this project to its `main` branch.
-2. In **Repository Settings → Secrets and variables → Actions → Variables**, add:
-   - `PENNYWISE_SUPABASE_URL`
-   - `PENNYWISE_SUPABASE_ANON_KEY`
-   - `PENNYWISE_VAPID_PUBLIC_KEY` (only needed for push notifications)
+2. Set the Supabase URL and public anon/publishable key in `supabase-config.js`.
 3. In **Repository Settings → Pages**, select **GitHub Actions** as the build and deployment source.
 4. Push to `main` or run the **Deploy PennyWise to GitHub Pages** workflow.
 5. Add the published URL to Supabase's allowed redirect URLs. Add its origin (for example `https://USERNAME.github.io`) to `PENNYWISE_ALLOWED_ORIGINS`, then update the Supabase secret and redeploy the Edge Function if needed.
 
-The Supabase URL, anon/publishable key, and VAPID public key are designed to be public. Never add a Supabase service-role key, VAPID private key, or other server secret to GitHub Actions variables, the browser config, or frontend files.
+The Supabase URL and anon/publishable key are designed to be public. Never put a Supabase service-role key, VAPID private key, or other server secret in the browser config or frontend files.
 
 The public Supabase URL and publishable key are configured in `supabase-config.js`. This workspace is not connected to a GitHub repository, so the Pages workflow cannot be run from here. Confirm that `supabase/schema.sql` has been run in the project and disable **Confirm email** in Supabase if you want signups without email confirmation.
 
